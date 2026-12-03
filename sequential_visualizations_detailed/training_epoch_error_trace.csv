@@ -1,0 +1,2 @@
+epoch,training_squared_error_sum,training_error_element_count,training_mse,validation_squared_error_sum,validation_error_element_count,validation_mse
+1,42.6154692620,105760,0.0004029451,6.6629807055,21856,0.0003048582
