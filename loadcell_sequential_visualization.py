@@ -351,7 +351,7 @@ def prepare_windows(weight, target_weight):
     return scaler, train_input, train_target, val_input, val_target, test_input, test_target, raw_counts, raw_splits
 
 
-def display_windows(all_splits, selected_window, output_dir, show):
+def display_windows(all_splits, selected_window, scaler, output_dir, show):
     train_input, train_target, val_input, val_target, test_input, test_target, raw_splits = all_splits
     raw_train, raw_train_target, raw_val, raw_val_target, raw_test, raw_test_target = raw_splits
     selected_window = int(np.clip(selected_window, 0, min(len(train_input), len(test_input)) - 1))
@@ -364,11 +364,19 @@ def display_windows(all_splits, selected_window, output_dir, show):
     ]
     images = []
     for axis, matrix, label in zip(axes.flat[:6], matrices, labels):
-        image = axis.imshow(matrix.T, aspect='auto', interpolation='nearest', cmap='viridis', vmin=0.0, vmax=1.0)
+        value_min = float(np.min(matrix))
+        value_max = float(np.max(matrix))
+        image = axis.imshow(
+            matrix.T,
+            aspect='auto',
+            interpolation='nearest',
+            cmap='viridis',
+            vmin=value_min,
+            vmax=value_max if value_max > value_min else value_min + 1e-9,
+        )
         images.append(image)
-        style_axis(axis, f'4. {label}: every window and timestep', 'Window index', 'Time step')
+        style_axis(axis, f'4. {label} [{value_min:.3f}, {value_max:.3f}]', 'Window index', 'Time step')
 
-    figure.text(0.5, 0.73, 'Heatmap colors represent normalized weight values from 0 to 1.', ha='center', fontsize=9)
     raw_window = raw_train[selected_window:selected_window + WINDOW_SIZE]
     target_window = raw_train_target[selected_window:selected_window + WINDOW_SIZE]
     input_normalized = train_input[selected_window]
@@ -386,7 +394,9 @@ def display_windows(all_splits, selected_window, output_dir, show):
     axes[3, 1].text(
         0.0,
         1.0,
-        'Every timestep in selected window\nstep input_g target_g input_norm target_norm\n' + value_rows + '\n\nAll windows are exported to split-specific CSV files.',
+        f'Every timestep in selected window\nstep input_g target_g input_norm target_norm\n{value_rows}\n\n'
+        f'Normalization: (weight - {scaler.data_min_[0]:.4f}) / {scaler.data_range_[0]:.4f}\n'
+        'All windows are exported to split-specific CSV files.',
         va='top',
         family='monospace',
         fontsize=8,
@@ -414,6 +424,10 @@ class LiveTrainingWindow:
         self.all_batch_mse = []
         self.all_gradient_norms = []
         self.all_parameter_norms = []
+        self.last_target_values = None
+        self.last_prediction_values = None
+        self.last_gradient_norm = 0.0
+        self.last_batch_mse = 0.0
 
     def grams(self, normalized_values):
         values = np.asarray(normalized_values).reshape(-1, 1)
@@ -519,6 +533,10 @@ class LiveTrainingWindow:
                 self.all_batch_mse.append(batch_mse)
                 self.all_gradient_norms.append(gradient_norm)
                 self.all_parameter_norms.append(parameter_norm)
+                self.last_target_values = target_values
+                self.last_prediction_values = predicted_values
+                self.last_gradient_norm = gradient_norm
+                self.last_batch_mse = batch_mse
                 self.batch_records.append([epoch + 1, batch_index + 1, batch_mse, batch_mae_g, gradient_norm, parameter_norm, batch_sse, element_count])
                 self.refresh_training_view(
                     epoch, batch_index, batch_count, batch_mse, gradient_norm,
@@ -598,8 +616,9 @@ class LiveTrainingWindow:
             show_stage(self.figure, self.output_dir, 5, 'rdae_training_process', True)
         else:
             figure, axes = plt.subplots(2, 3, figsize=(16, 10))
-            axes[0, 0].plot(self.train_loss, marker='o', label='Train epoch MSE')
-            axes[0, 0].plot(self.validation_loss, marker='o', label='Validation epoch MSE')
+            epoch_numbers = np.arange(1, len(self.train_loss) + 1)
+            axes[0, 0].plot(epoch_numbers, self.train_loss, marker='o', label='Train epoch MSE')
+            axes[0, 0].plot(epoch_numbers, self.validation_loss, marker='o', label='Validation epoch MSE')
             style_axis(axes[0, 0], 'Epoch errors', 'Epoch', 'MSE')
             axes[0, 0].legend()
             axes[0, 1].plot(self.all_batch_mse, linewidth=0.8)
@@ -610,7 +629,10 @@ class LiveTrainingWindow:
             style_axis(axes[1, 1], 'Model parameter norms', 'Batch update', 'Global norm')
             axes[0, 2].axis('off')
             axes[0, 2].text(0.03, 0.95, f'MSE = sum((target - prediction)^2) / number of elements\nBatch trace: {output_path}\nEpoch trace: {self.output_dir / "training_epoch_error_trace.csv"}', va='top')
-            axes[1, 2].axis('off')
+            axes[1, 2].plot(self.grams(self.last_target_values[0]), marker='o', markersize=2, label='Target weight (g)')
+            axes[1, 2].plot(self.grams(self.last_prediction_values[0]), marker='.', markersize=3, label='Prediction weight (g)')
+            style_axis(axes[1, 2], f'Current example; batch MSE={self.last_batch_mse:.7f}', 'Timestep', 'Weight (g)')
+            axes[1, 2].legend(fontsize=8)
             show_stage(figure, self.output_dir, 5, 'rdae_training_process', False)
 
         return self
@@ -973,7 +995,7 @@ def run(adc_file, output_dir, epochs, show, selected_window=0):
         export_window_values(output_dir, 'test', test_weight, test_target_g, test_input, test_target),
     ]
     all_splits = (train_input, train_target, val_input, val_target, test_input, test_target, raw_splits)
-    display_windows(all_splits, selected_window, output_dir, show)
+    display_windows(all_splits, selected_window, scaler, output_dir, show)
 
     model = build_rdae(WINDOW_SIZE)
     training = LiveTrainingWindow(output_dir, show, scaler, epochs)
