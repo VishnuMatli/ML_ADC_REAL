@@ -3,3 +3,5 @@ __pycache__/
 *.keras
 *.pkl
 *.h5
+Bearing DataSet/
+Bearing DataSet/**
