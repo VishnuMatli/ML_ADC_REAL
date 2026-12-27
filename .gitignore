@@ -5,3 +5,7 @@ __pycache__/
 *.h5
 Bearing DataSet/
 Bearing DataSet/**
+cl/
+/plotted images -old/
+results/
+bearing_rul/__pycache__
