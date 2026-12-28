@@ -9,3 +9,4 @@ cl/
 /plotted images -old/
 results/
 bearing_rul/__pycache__
+*.pt
