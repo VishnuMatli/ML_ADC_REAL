@@ -4,8 +4,8 @@ import matplotlib.pyplot as plt
 import torch
 from torch import nn
 
-#Folder = Path("Bearing DataSet/XJTU-SY Data set/Dataset/XJTU-SY_Bearing_Datasets/35Hz12kN/Bearing1_3")
-Folder = Path("Bearing DataSet/XJTU-SY Data set/Dataset/XJTU-SY_Bearing_Datasets/37.5Hz11kN/Bearing2_3")
+Folder = Path("Bearing DataSet/XJTU-SY Data set/Dataset/XJTU-SY_Bearing_Datasets/35Hz12kN/Bearing1_3")
+#Folder = Path("Bearing DataSet/XJTU-SY Data set/Dataset/XJTU-SY_Bearing_Datasets/37.5Hz11kN/Bearing2_3")
 #Folder = Path("Bearing DataSet/XJTU-SY Data set/Dataset/XJTU-SY_Bearing_Datasets/40Hz10kN/Bearing3_2")
 
 #files are in csv format, so we sort them as numbers
@@ -238,7 +238,7 @@ plt.axvline(t1, ls="--", c="gray")
 plt.axvline(t2, ls="--", c="gray")
 plt.legend()
 plt.show()
-
+'''
 #predict
 def encode(w):
     model.eval()
@@ -316,4 +316,4 @@ for start in [302, 358, 442]:          # paper's start points
         torch.manual_seed(seed)
         results.append(predict_rul(start, f"seed {seed}"))
         plt.close("all")
-    print("start", start, "| true:", fail - start + 1, "| predictions:", results)
+    print("start", start, "| true:", fail - start + 1, "| predictions:", results)'''
