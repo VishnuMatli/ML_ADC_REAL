@@ -4,10 +4,20 @@ import matplotlib.pyplot as plt
 import torch
 from torch import nn
 
+PLOT_DIR = Path("plots")
+PLOT_DIR.mkdir(exist_ok=True)
+
+
+def save_plot(filename, figure=None):
+    if figure is None:
+        figure = plt.gcf()
+    figure.savefig(PLOT_DIR / filename, dpi=300, bbox_inches="tight")
+
+
 # Set the path to the dataset
-Folder = Path("Bearing DataSet/XJTU-SY Data set/Dataset/XJTU-SY_Bearing_Datasets/35Hz12kN/Bearing1_3")
+#Folder = Path("Bearing DataSet/XJTU-SY Data set/Dataset/XJTU-SY_Bearing_Datasets/35Hz12kN/Bearing1_3")
 #Folder = Path("Bearing DataSet/XJTU-SY Data set/Dataset/XJTU-SY_Bearing_Datasets/37.5Hz11kN/Bearing2_3")
-#Folder = Path("Bearing DataSet/XJTU-SY Data set/Dataset/XJTU-SY_Bearing_Datasets/40Hz10kN/Bearing3_2")
+Folder = Path("Bearing DataSet/XJTU-SY Data set/Dataset/XJTU-SY_Bearing_Datasets/40Hz10kN/Bearing3_2")
 
 #files are in csv format, so we sort them as numbers
 files = sorted(Folder.glob("*.csv"), key=lambda f: int(f.stem))
@@ -44,6 +54,7 @@ for i, f in enumerate(files):
 # Convert the list of RMS values to a NumPy array for further processing
 values = np.array(values)
 print("First: ",values[0]," Max:",values.max())
+save_plot("rms_trend.png")
 plt.show()
 
 #Scale to range 0..1
@@ -65,6 +76,7 @@ plt.ylabel("Normalized RMS Amplitude (0–1)")
 plt.title("Bearing Degradation: Healthy to Failure")
 plt.legend()
 plt.grid(True, alpha=0.3)
+save_plot("degradation_windows.png")
 plt.show()
 
 # Set the random seed for reproducibility
@@ -92,6 +104,7 @@ plt.xlabel("Time Step Within Sequence")
 plt.ylabel("LSTM Hidden Neuron Index")
 plt.colorbar(label="Hidden State Activation Value")
 plt.colorbar()
+save_plot("lstm_hidden_activations.png")
 plt.show()
 
 # Define the RDAE model
@@ -140,10 +153,11 @@ plt.xlabel("Time Step Within Window")
 plt.ylabel("Normalized RMS Amplitude (0–1)")
 plt.legend()
 plt.grid(True, alpha=0.3)
+save_plot("rdae_reconstruction.png")
 plt.show()
 
 # Set up the optimizer and loss function for training the RDAE model
-optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
+'''optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
 loss_fn = nn.BCELoss()
 losses = []
 
@@ -151,7 +165,7 @@ losses = []
 fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8, 7))
 
 # Train the RDAE model for 150 epochs
-'''for epoch in range(150):
+for epoch in range(150):
     model.train()
     order = torch.randperm(len(X)) # Randomly shuffle the order of the training windows
     total=0
@@ -190,13 +204,15 @@ fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8, 7))
         ax2.grid(True, alpha=0.3)
 
         plt.tight_layout()
+        save_plot(f"training_epoch_{epoch + 1:03}.png", fig)
         plt.pause(0.01)
         print(epoch + 1, losses[-1])
 
 torch.save(model.state_dict(), "rdae1.pt")
-plt.show()'''
+'''
+plt.show()
 
-model.load_state_dict(torch.load("rdae1.pt"))
+model.load_state_dict(torch.load("rdae3.pt"))
 
 model.eval() #Set the model to evaluation mode for testing
 with torch.no_grad():
@@ -218,6 +234,7 @@ plt.xlabel("Measurement Number (CSV File Index)")
 plt.ylabel("Normalized Health Indicator (0–1)")
 plt.legend()
 plt.grid(True, alpha=0.3)
+save_plot("bearing_health_indicator.png")
 plt.show()
 
 #FCM
@@ -267,6 +284,7 @@ for k in range(C): # Loop through each cluster to identify the time intervals co
     t=np.where(labels == k)[0] # Find the indices of data points belonging to the current cluster
     print("Cluster ", k, " from minute ", t.min(), " to ", t.max()) # Print the time interval (in minutes) corresponding to the current degradation stage
 
+save_plot("fcm_degradation_stages.png")
 plt.show()
 
 def cost(segment):
@@ -305,4 +323,5 @@ plt.ylabel("Normalized Bearing Health Indicator (0–1)")
 plt.legend()
 plt.grid(True, alpha=0.3)
 plt.tight_layout()
+save_plot("degradation_stage_identification.png")
 plt.show()

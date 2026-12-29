@@ -27,10 +27,24 @@ def load_rms():
     values = []
     for i, f in enumerate(files):
         sig = np.loadtxt(f, delimiter=",", skiprows=1, usecols=0)   # horizontal
+        if i == 0:
+            plt.figure("0 Raw vibration", figsize=(10, 3))
+            plt.plot(sig, lw=0.7)
+            plt.title(f"Raw vibration input: {f.name}")
+            plt.xlabel("Sample")
+            plt.ylabel("Amplitude")
+            plt.tight_layout()
+            plt.savefig(OUT / "0_raw_vibration.png", dpi=150)
         values.append(sig.std())                                    # RMS without offset
         if i % 10 == 0 or i == len(files) - 1:
             plt.figure("1 RMS"); plt.clf(); plt.plot(values)
-            plt.title(f"RMS, file {i+1}/{len(files)}"); plt.pause(0.01)
+            plt.title(f"RMS, file {i+1}/{len(files)}")
+            plt.xlabel("Snapshot")
+            plt.ylabel("RMS")
+            plt.tight_layout()
+            if i == len(files) - 1:
+                plt.savefig(OUT / "1_rms_trend.png", dpi=150)
+            plt.pause(0.01)
     return np.array(values)
 
 
@@ -197,9 +211,34 @@ def main():
     fail = int(hi.argmax())
     print(f"files {len(x)} | rebuild error {np.abs(hi - x).mean():.4f} | threshold at {fail}")
 
+    plt.figure("2b Health indicator", figsize=(10, 4))
+    plt.plot(x, label="Normalized RMS", alpha=0.7)
+    plt.plot(hi, label="R-DAE health indicator", lw=1.5)
+    plt.xlabel("Snapshot")
+    plt.ylabel("Normalized feature")
+    plt.title("R-DAE degradation feature")
+    plt.legend()
+    plt.grid(alpha=0.25)
+    plt.tight_layout()
+    plt.savefig(OUT / "2b_health_indicator.png", dpi=150)
+
     fcm(hi)
     t1, t2 = time_split(hi)
     print(f"time split: initial {t1}, rapid {t2} | on raw RMS: {time_split(x)}")
+
+    plt.figure("3b Degradation stages", figsize=(10, 4))
+    plt.plot(np.arange(0, t1), hi[:t1], label="Healthy")
+    plt.plot(np.arange(t1, t2), hi[t1:t2], label="Initial degradation")
+    plt.plot(np.arange(t2, len(hi)), hi[t2:], label="Rapid degradation")
+    plt.axvline(t1, color="black", ls="--", alpha=0.6)
+    plt.axvline(t2, color="black", ls="--", alpha=0.6)
+    plt.xlabel("Snapshot")
+    plt.ylabel("Health indicator")
+    plt.title(f"Degradation stages: t1={t1}, t2={t2}")
+    plt.legend()
+    plt.grid(alpha=0.25)
+    plt.tight_layout()
+    plt.savefig(OUT / "3b_degradation_stages.png", dpi=150)
 
     series = torch.tensor(hi, dtype=torch.float32)
     report = []

@@ -10,3 +10,4 @@ cl/
 results/
 bearing_rul/__pycache__
 *.pt
+bearing api.txt
